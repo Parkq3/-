@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주식 분석기</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans',sans-serif;background:#f5f5f3;color:#1a1a1a;padding:2rem 1rem;min-height:100vh}
+.container{max-width:600px;margin:0 auto}
+h1{font-size:18px;font-weight:500;margin-bottom:1.5rem;letter-spacing:-0.02em}
+.key-section{background:#fff;border-radius:10px;padding:14px 16px;margin-bottom:1rem;border:1px solid #e5e5e3}
+.key-label{font-size:10px;color:#999;font-family:'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.key-row{display:flex;gap:8px}
+.key-input{flex:1;font-family:'IBM Plex Mono',monospace;font-size:12px;background:#f5f5f3;border:1px solid #e5e5e3;border-radius:6px;padding:8px 12px;color:#1a1a1a;outline:none}
+.key-input:focus{border-color:#999}
+.save-btn{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;background:#1a1a1a;color:#fff;border:none;border-radius:6px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.save-btn:hover{opacity:.8}
+.key-status{font-size:11px;color:#999;margin-top:6px}
+.search-row{display:flex;gap:8px;margin-bottom:1.5rem}
+.ticker-input{flex:1;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;background:#fff;border:1px solid #e5e5e3;border-radius:8px;padding:11px 14px;color:#1a1a1a;outline:none}
+.ticker-input::placeholder{text-transform:none;letter-spacing:0;font-weight:400;color:#bbb}
+.ticker-input:focus{border-color:#999}
+.analyze-btn{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;background:#1a1a1a;color:#fff;border:none;border-radius:8px;padding:11px 20px;cursor:pointer}
+.analyze-btn:hover{opacity:.8}
+.analyze-btn:disabled{opacity:.4;cursor:not-allowed}
+.section-label{font-size:10px;color:#999;font-family:'IBM Plex Mono',monospace;letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px}
+.company-name{font-size:20px;font-weight:500;margin-bottom:3px}
+.company-meta{font-size:12px;color:#888;font-family:'IBM Plex Mono',monospace;margin-bottom:1.25rem}
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1.25rem}
+.metric-card{background:#fff;border-radius:8px;padding:12px 14px;border:1px solid #e5e5e3}
+.metric-label{font-size:10px;color:#999;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;font-family:'IBM Plex Mono',monospace}
+.metric-value{font-size:22px;font-weight:500;font-family:'IBM Plex Mono',monospace}
+.metric-signal{font-size:10px;margin-top:3px;font-weight:500}
+.good{color:#1a7a4a}.bad{color:#b03a2e}.mid{color:#7a5c1a}
+.income-wrap{background:#fff;border-radius:8px;padding:4px 14px;border:1px solid #e5e5e3;margin-bottom:1.25rem}
+.income-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f0f0ee}
+.income-row:last-child{border-bottom:none}
+.income-label{font-size:12px;color:#666}
+.income-val{font-size:13px;font-weight:500;font-family:'IBM Plex Mono',monospace}
+.ai-box{background:#fff;border:1px solid #e5e5e3;border-radius:8px;padding:14px;margin-top:.5rem}
+.ai-title{font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;color:#999;margin-bottom:8px}
+.ai-text{font-size:13px;line-height:1.8;color:#444;white-space:pre-wrap}
+.error-box{background:#fdf0ee;border-radius:8px;padding:12px 14px;font-size:13px;color:#b03a2e;margin-bottom:1rem}
+.loading{text-align:center;padding:2rem;font-size:12px;color:#999;font-family:'IBM Plex Mono',monospace}
+.result{display:none}.result.show{display:block}
+.notice{font-size:11px;color:#999;padding:8px 12px;background:#fff;border-radius:6px;margin-bottom:1rem;border-left:2px solid #e5e5e3}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>주식 분석기</h1>
+
+  <div class="key-section">
+    <div class="key-label">GROQ API KEY</div>
+    <div class="key-row">
+      <input class="key-input" id="groqKey" type="password" placeholder="console.groq.com 에서 발급한 키 입력"/>
+      <button class="save-btn" onclick="saveKey()">저장</button>
+    </div>
+    <div class="key-status" id="keyStatus">키 미입력 — console.groq.com 에서 무료 발급</div>
+  </div>
+
+  <div class="notice">Yahoo Finance + Groq AI 기반. 미국 주식 티커 기준 (AAPL, TSLA, NVDA 등)</div>
+
+  <div class="search-row">
+    <input class="ticker-input" id="tickerInput" type="text" placeholder="티커 입력" maxlength="15"/>
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">분석</button>
+  </div>
+
+  <div id="errorBox" class="error-box" style="display:none"></div>
+  <div id="loadingEl" class="loading" style="display:none">...</div>
+
+  <div class="result" id="result">
+    <div class="company-name" id="companyName"></div>
+    <div class="company-meta" id="companyMeta"></div>
+
+    <div class="section-label">밸류에이션 지표</div>
+    <div class="metrics-grid">
+      <div class="metric-card"><div class="metric-label">PER</div><div class="metric-value" id="per">—</div><div class="metric-signal" id="perSig"></div></div>
+      <div class="metric-card"><div class="metric-label">PBR</div><div class="metric-value" id="pbr">—</div><div class="metric-signal" id="pbrSig"></div></div>
+      <div class="metric-card"><div class="metric-label">ROE</div><div class="metric-value" id="roe">—</div><div class="metric-signal" id="roeSig"></div></div>
+      <div class="metric-card"><div class="metric-label">부채비율</div><div class="metric-value" id="debtR">—</div><div class="metric-signal" id="debtSig"></div></div>
+    </div>
+
+    <div class="section-label">손익 요약</div>
+    <div class="income-wrap">
+      <div class="income-row"><span class="income-label">매출</span><span class="income-val" id="revenue">—</span></div>
+      <div class="income-row"><span class="income-label">EBITDA</span><span class="income-val" id="opIncome">—</span></div>
+      <div class="income-row"><span class="income-label">순이익</span><span class="income-val" id="netIncome">—</span></div>
+      <div class="income-row"><span class="income-label">영업이익률</span><span class="income-val" id="margin">—</span></div>
+    </div>
+
+    <div class="ai-box">
+      <div class="ai-title">Groq AI 종합 분석</div>
+      <div class="ai-text" id="aiText"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let GROQ_KEY = '';
+
+function saveKey() {
+  GROQ_KEY = document.getElementById('groqKey').value.trim();
+  const st = document.getElementById('keyStatus');
+  if (GROQ_KEY) { st.textContent = 'Groq 키 저장됨 ✓'; st.style.color = '#1a7a4a'; }
+  else { st.textContent = '키 미입력'; st.style.color = '#999'; }
+}
+
+function fmt(v, unit) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  if (unit === '%') return v.toFixed(1) + '%';
+  if (unit === 'x') return v.toFixed(1) + 'x';
+  if (Math.abs(v) >= 1e9) return '$' + (v/1e9).toFixed(1) + 'B';
+  if (Math.abs(v) >= 1e6) return '$' + (v/1e6).toFixed(1) + 'M';
+  return '$' + v.toFixed(0);
+}
+
+function setSig(id, type, v) {
+  const el = document.getElementById(id);
+  if (v === null || v === undefined || isNaN(v)) { el.textContent = ''; return; }
+  let txt = '', cls = '';
+  if (type==='per') {
+    if(v<0)[txt,cls]=['적자','bad'];
+    else if(v<15)[txt,cls]=['저평가 가능성','good'];
+    else if(v<25)[txt,cls]=['적정','mid'];
+    else if(v<40)[txt,cls]=['다소 높음','mid'];
+    else[txt,cls]=['고평가 주의','bad'];
+  } else if(type==='pbr') {
+    if(v<1)[txt,cls]=['저평가','good'];
+    else if(v<3)[txt,cls]=['적정','mid'];
+    else[txt,cls]=['고평가','bad'];
+  } else if(type==='roe') {
+    if(v>=20)[txt,cls]=['우량','good'];
+    else if(v>=10)[txt,cls]=['양호','mid'];
+    else if(v>=0)[txt,cls]=['낮은 편','mid'];
+    else[txt,cls]=['자본 잠식 위험','bad'];
+  } else if(type==='debt') {
+    if(v<50)[txt,cls]=['안전','good'];
+    else if(v<100)[txt,cls]=['보통','mid'];
+    else if(v<200)[txt,cls]=['높음','bad'];
+    else[txt,cls]=['과도','bad'];
+  }
+  el.textContent = txt;
+  el.className = 'metric-signal ' + cls;
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.style.display = 'block';
+  el.textContent = msg;
+}
+
+function setLoading(msg) {
+  document.getElementById('loadingEl').style.display = 'block';
+  document.getElementById('loadingEl').textContent = msg;
+}
+
+async function fetchYahoo(ticker) {
+  const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${ticker}?modules=financialData,defaultKeyStatistics,summaryProfile`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Yahoo Finance 연결 실패. 인터넷 연결 확인해봐.');
+  const data = await res.json();
+  const result = data?.quoteSummary?.result?.[0];
+  if (!result) throw new Error('티커를 찾을 수 없어. 미국 주식 티커인지 확인해봐 (예: AAPL)');
+  return result;
+}
+
+async function callGroq(prompt) {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${GROQ_KEY}`
+    },
+    body: JSON.stringify({
+      model: 'llama3-8b-8192',
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: 400,
+      temperature: 0.3
+    })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error('Groq 오류: ' + data.error.message);
+  return data.choices?.[0]?.message?.content || '분석 결과 없음';
+}
+
+async function analyze() {
+  if (!GROQ_KEY) { showError('Groq API 키를 먼저 입력하고 저장해줘.'); return; }
+  const ticker = document.getElementById('tickerInput').value.trim().toUpperCase();
+  if (!ticker) return;
+
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('analyzeBtn').disabled = true;
+  setLoading('Yahoo Finance 데이터 가져오는 중...');
+
+  try {
+    const d = await fetchYahoo(ticker);
+    const fin = d.financialData || {};
+    const stat = d.defaultKeyStatistics || {};
+    const prof = d.summaryProfile || {};
+
+    const sector = prof.sector || '섹터 미상';
+    const perV = stat.trailingPE?.raw ?? null;
+    const pbrV = stat.priceToBook?.raw ?? null;
+    const roeV = fin.returnOnEquity?.raw != null ? fin.returnOnEquity.raw * 100 : null;
+    const debtV = fin.debtToEquity?.raw ?? null;
+    const revenueV = fin.totalRevenue?.raw ?? null;
+    const opIncV = fin.ebitda?.raw ?? null;
+    const netIncV = fin.netIncomeToCommon?.raw ?? null;
+    const marginV = fin.operatingMargins?.raw != null ? fin.operatingMargins.raw * 100 : null;
+
+    document.getElementById('companyName').textContent = ticker;
+    document.getElementById('companyMeta').textContent = `${ticker} · ${sector}`;
+    document.getElementById('per').textContent = fmt(perV, 'x');
+    document.getElementById('pbr').textContent = fmt(pbrV, 'x');
+    document.getElementById('roe').textContent = fmt(roeV, '%');
+    document.getElementById('debtR').textContent = fmt(debtV, 'x');
+    document.getElementById('revenue').textContent = fmt(revenueV);
+    document.getElementById('opIncome').textContent = fmt(opIncV);
+    document.getElementById('netIncome').textContent = fmt(netIncV);
+    document.getElementById('margin').textContent = fmt(marginV, '%');
+
+    setSig('perSig','per',perV);
+    setSig('pbrSig','pbr',pbrV);
+    setSig('roeSig','roe',roeV);
+    setSig('debtSig','debt',debtV);
+
+    setLoading('Groq AI 분석 중...');
+
+    const prompt = `다음은 ${ticker}(${sector} 섹터)의 재무 데이터야. 투자자 관점에서 한국어로 3~4문장만 분석해줘. 숫자 나열 말고 재무 건강 상태, 강점, 주의점 위주로.
+
+PER: ${perV?.toFixed(1) ?? 'N/A'}, PBR: ${pbrV?.toFixed(1) ?? 'N/A'}, ROE: ${roeV?.toFixed(1) ?? 'N/A'}%, 부채비율: ${debtV?.toFixed(1) ?? 'N/A'}, 매출: ${fmt(revenueV)}, 영업이익률: ${marginV?.toFixed(1) ?? 'N/A'}%, 순이익: ${fmt(netIncV)}`;
+
+    const analysis = await callGroq(prompt);
+    document.getElementById('aiText').textContent = analysis;
+    document.getElementById('loadingEl').style.display = 'none';
+    document.getElementById('result').classList.add('show');
+
+  } catch(e) {
+    document.getElementById('loadingEl').style.display = 'none';
+    showError(e.message || '분석 실패. 다시 시도해봐.');
+  }
+
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+document.getElementById('tickerInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+</script>
+</body>
+</html>
